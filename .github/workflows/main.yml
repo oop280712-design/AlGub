@@ -1,0 +1,592 @@
+name: Build and Deploy GitHub Clone Web
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Complete Web App (HTML + CSS + JS + AI)
+        run: |
+          mkdir -p public
+          cat << 'EOF' > public/index.html
+          <!DOCTYPE html>
+          <html lang="th">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>oop280712/my-github-repo</title>
+            <style>
+              :root {
+                --bg-canvas: #0d1117;
+                --bg-subtle: #161b22;
+                --bg-inset: #010409;
+                --border-default: #30363d;
+                --text-primary: #e6edf3;
+                --text-secondary: #848d97;
+                --accent-blue: #2f81f7;
+                --btn-green: #238636;
+                --btn-green-hover: #2ea043;
+                --btn-gray: #21262d;
+              }
+              * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+              body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-size: 14px; }
+              a { color: var(--accent-blue); text-decoration: none; cursor: pointer; }
+              a:hover { text-decoration: underline; }
+              .hidden { display: none !important; }
+
+              /* Top Navbar */
+              .gh-header {
+                background: var(--bg-inset); border-bottom: 1px solid var(--border-default);
+                padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+              }
+              .gh-logo-area { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+              .gh-badge { font-size: 12px; border: 1px solid var(--border-default); border-radius: 12px; padding: 2px 8px; color: var(--text-secondary); }
+
+              /* Tabs */
+              .gh-tabs {
+                background: var(--bg-inset); border-bottom: 1px solid var(--border-default);
+                padding: 0 24px; display: flex; gap: 16px; overflow-x: auto;
+              }
+              .tab-btn {
+                background: none; border: none; border-bottom: 2px solid transparent;
+                color: var(--text-primary); padding: 10px 8px; cursor: pointer; font-size: 14px;
+                display: flex; align-items: center; gap: 6px;
+              }
+              .tab-btn.active { border-bottom-color: #f78166; font-weight: 600; }
+              .tab-btn:hover { background: rgba(177,186,196,0.12); border-radius: 6px 6px 0 0; }
+
+              /* Container */
+              .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 290px; gap: 24px; }
+              @media (max-width: 850px) { .container { grid-template-columns: 1fr; } }
+
+              /* Toolbar */
+              .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+              .btn {
+                background: var(--btn-gray); color: var(--text-primary); border: 1px solid var(--border-default);
+                border-radius: 6px; padding: 5px 12px; font-size: 13px; font-weight: 500; cursor: pointer;
+                display: inline-flex; align-items: center; gap: 6px;
+              }
+              .btn:hover { background: #30363d; }
+              .btn-green { background: var(--btn-green); border-color: rgba(240,246,252,0.1); color: #fff; }
+              .btn-green:hover { background: var(--btn-green-hover); }
+
+              /* Dropdown */
+              .dropdown { position: relative; display: inline-block; }
+              .dropdown-menu {
+                position: absolute; right: 0; top: 110%; width: 220px; background: var(--bg-subtle);
+                border: 1px solid var(--border-default); border-radius: 8px; padding: 6px 0;
+                box-shadow: 0 8px 24px rgba(1,4,9,0.8); z-index: 50; display: none;
+              }
+              .dropdown-menu.show { display: block; }
+              .dropdown-item {
+                padding: 8px 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--text-primary);
+              }
+              .dropdown-item:hover { background: var(--accent-blue); color: #fff; }
+              .dropdown-divider { height: 1px; background: var(--border-default); margin: 4px 0; }
+
+              /* File Table */
+              .repo-box { border: 1px solid var(--border-default); border-radius: 6px; overflow: hidden; background: var(--bg-canvas); }
+              .repo-box-header {
+                background: var(--bg-subtle); padding: 10px 16px; border-bottom: 1px solid var(--border-default);
+                display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-secondary);
+              }
+              .file-row {
+                display: grid; grid-template-columns: 28px 1fr 1fr 110px;
+                padding: 9px 16px; border-bottom: 1px solid var(--border-default); align-items: center;
+              }
+              .file-row:last-child { border-bottom: none; }
+              .file-row:hover { background: var(--bg-subtle); }
+              .commit-msg { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 10px; }
+              .file-time { color: var(--text-secondary); text-align: right; font-size: 12px; }
+
+              /* File Viewer */
+              .viewer-body { padding: 0; overflow-x: auto; }
+              .code-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
+              .line-num { width: 45px; text-align: right; padding: 2px 10px; color: var(--text-secondary); user-select: none; }
+              .line-code { padding: 2px 12px; white-space: pre; }
+              .img-preview { padding: 24px; text-align: center; background: #010409; }
+              .img-preview img { max-width: 100%; max-height: 450px; border-radius: 6px; border: 1px solid var(--border-default); }
+
+              /* Modal */
+              .modal-backdrop {
+                position: fixed; inset: 0; background: rgba(1,4,9,0.75);
+                display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+              }
+              .modal-card {
+                background: var(--bg-subtle); border: 1px solid var(--border-default); border-radius: 10px;
+                width: 100%; max-width: 560px; padding: 18px;
+              }
+              .input-gh, .textarea-gh {
+                width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-default);
+                color: var(--text-primary); border-radius: 6px; padding: 8px 12px; margin: 6px 0 12px; font-size: 13px;
+              }
+
+              /* AI Assistant Panel */
+              .ai-card {
+                border: 1px solid #2f81f7; border-radius: 8px; background: var(--bg-subtle);
+                padding: 14px; margin-bottom: 16px;
+              }
+              .ai-chat-log {
+                max-height: 200px; overflow-y: auto; background: var(--bg-canvas);
+                border: 1px solid var(--border-default); border-radius: 6px; padding: 8px;
+                margin: 8px 0; font-size: 12px; line-height: 1.5;
+              }
+              .toast {
+                position: fixed; bottom: 20px; right: 20px; background: #238636; color: #fff;
+                padding: 10px 16px; border-radius: 8px; font-weight: 500; z-index: 200;
+              }
+            </style>
+          </head>
+          <body>
+            <!-- Header -->
+            <div class="gh-header">
+              <div class="gh-logo-area">
+                <svg height="24" viewBox="0 0 16 16" width="24" fill="#e6edf3"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg>
+                <span><a>oop280712</a> / <strong onclick="resetToRoot()" style="cursor:pointer">my-github-repo</strong></span>
+                <span class="gh-badge">Public</span>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn" onclick="toggleStar()">⭐ Star <span id="star-count">14</span></button>
+                <button class="btn" onclick="showToast('Forked repository!')">⑂ Fork 3</button>
+              </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="gh-tabs">
+              <button class="tab-btn active" id="tab-btn-code" onclick="switchTab('code')">&#60;&#62; Code</button>
+              <button class="tab-btn" id="tab-btn-actions" onclick="switchTab('actions')">▷ Actions</button>
+              <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">⚙ Settings</button>
+            </div>
+
+            <!-- Main Content -->
+            <div class="container">
+              <!-- Left Column -->
+              <div>
+                <!-- CODE TAB -->
+                <div id="view-code">
+                  <div class="toolbar">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                      <button class="btn">⑂ main ▾</button>
+                      <span id="breadcrumbs"></span>
+                    </div>
+
+                    <div style="display:flex; gap:8px;">
+                      <!-- Add File Dropdown -->
+                      <div class="dropdown">
+                        <button class="btn" onclick="toggleMenu('add-file-menu')">Add file ▾</button>
+                        <div class="dropdown-menu" id="add-file-menu">
+                          <div class="dropdown-item" onclick="openCreateFileModal()">📄 Create new file</div>
+                          <div class="dropdown-item" onclick="openCreateFolderModal()">📁 Create new folder</div>
+                          <div class="dropdown-divider"></div>
+                          <div class="dropdown-item" onclick="document.getElementById('inp-files').click()">⬆️ Upload files (.png, .jpg, code)</div>
+                          <div class="dropdown-item" onclick="document.getElementById('inp-folder').click()">📂 Upload folder</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-green" onclick="showToast('HTTPS URL copied!')">&#60;&#62; Code ▾</button>
+                    </div>
+                  </div>
+
+                  <!-- Hidden File Inputs -->
+                  <input type="file" id="inp-files" multiple accept="image/png,image/jpeg,image/*,*/*" class="hidden" onchange="handleUpload(this.files, false)" />
+                  <input type="file" id="inp-folder" webkitdirectory directory multiple class="hidden" onchange="handleUpload(this.files, true)" />
+
+                  <!-- Directory Table -->
+                  <div class="repo-box" id="dir-box">
+                    <div class="repo-box-header">
+                      <span><strong>oop280712</strong> <span id="last-commit">Deploy via YAML workflow</span></span>
+                      <span id="commit-count">4 commits</span>
+                    </div>
+                    <div id="file-list"></div>
+                  </div>
+
+                  <!-- File Viewer -->
+                  <div class="repo-box hidden" id="viewer-box">
+                    <div class="repo-box-header">
+                      <div>
+                        <button class="btn" onclick="renderDir()">← Back</button>
+                        <strong id="viewer-name" style="margin-left:8px; color:#e6edf3;"></strong>
+                      </div>
+                      <div style="display:flex; gap:6px;">
+                        <button class="btn" onclick="downloadActiveFile()">Download</button>
+                        <button class="btn" style="color:#f85149;" onclick="deleteActiveFile()">Delete</button>
+                      </div>
+                    </div>
+                    <div class="viewer-body" id="viewer-content"></div>
+                  </div>
+                </div>
+
+                <!-- ACTIONS TAB -->
+                <div id="view-actions" class="hidden">
+                  <div class="toolbar">
+                    <h3 style="margin:0;">All workflows</h3>
+                    <button class="btn btn-green" onclick="triggerActionRun()">▶ Run workflow</button>
+                  </div>
+                  <div class="repo-box" id="actions-list">
+                    <div class="file-row" style="grid-template-columns: 28px 1fr 120px;">
+                      <span>✅</span>
+                      <div><strong>Build and Deploy GitHub Clone Web</strong><div style="font-size:12px; color:#848d97;">deploy.yaml #1 • triggered via push</div></div>
+                      <span class="gh-badge" style="text-align:center;">main</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- SETTINGS TAB -->
+                <div id="view-settings" class="hidden">
+                  <div class="repo-box" style="padding:16px;">
+                    <h3 style="margin-top:0;">General & Pages</h3>
+                    <p style="color:#848d97;">เว็บไซต์นี้ถูกสร้างและอัปเดตอัตโนมัติผ่านไฟล์ <code>.github/workflows/deploy.yaml</code></p>
+                    <button class="btn" onclick="exportAllAsHtml()">⬇️ Export เว็บไซต์ทั้งหมดเป็นไฟล์ HTML</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Sidebar + AI Assistant -->
+              <div>
+                <div class="ai-card">
+                  <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <strong>✨ GitHub Copilot / AI แถมฟรี</strong>
+                    <span class="gh-badge" style="border-color:#2f81f7; color:#58a6ff;">AI Ready</span>
+                  </div>
+                  <div class="ai-chat-log" id="ai-log">
+                    <div><strong>AI:</strong> สวัสดีครับ! สั่งให้ผมสร้างไฟล์โค้ด, สร้างโฟลเดอร์ หรือสรุปไฟล์ใน Repo ได้เลย เช่นพิมพ์ <em>"สร้างไฟล์ app.js"</em></div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <input type="text" id="ai-prompt" class="input-gh" style="margin:0;" placeholder="สั่ง AI สร้างไฟล์หรือถามโค้ด..." onkeydown="if(event.key==='Enter') askAI()" />
+                    <button class="btn btn-green" onclick="askAI()">ส่ง</button>
+                  </div>
+                </div>
+
+                <div style="border-bottom:1px solid var(--border-default); padding-bottom:14px;">
+                  <h4 style="margin:0 0 8px;">About</h4>
+                  <p style="color:var(--text-secondary); margin:0 0 10px;">GitHub Repository Clone รันด้วยไฟล์ YAML 100% รองรับอัปโหลดโฟลเดอร์ รูปภาพ PNG/JPG และมี AI ในตัว</p>
+                  <div style="font-size:12px; color:var(--text-secondary);">⭐ <span id="side-stars">14</span> stars • ⑂ 3 forks</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modal: Create New File -->
+            <div class="modal-backdrop hidden" id="modal-file">
+              <div class="modal-card">
+                <h3 style="margin-top:0;">Create new file</h3>
+                <label>ชื่อไฟล์ (ระบุโฟลเดอร์ได้ เช่น <code>src/app.js</code>)</label>
+                <input type="text" id="new-file-path" class="input-gh" placeholder="example.html" />
+                <label>เนื้อหาไฟล์</label>
+                <textarea id="new-file-body" rows="8" class="textarea-gh" placeholder="พิมพ์โค้ดที่นี่..."></textarea>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                  <button class="btn" onclick="closeModals()">Cancel</button>
+                  <button class="btn btn-green" onclick="confirmCreateFile()">Commit new file</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modal: Create New Folder -->
+            <div class="modal-backdrop hidden" id="modal-folder">
+              <div class="modal-card">
+                <h3 style="margin-top:0;">Create new folder</h3>
+                <label>ชื่อโฟลเดอร์ใหม่</label>
+                <input type="text" id="new-folder-name" class="input-gh" placeholder="เช่น images หรือ assets/icons" />
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                  <button class="btn" onclick="closeModals()">Cancel</button>
+                  <button class="btn btn-green" onclick="confirmCreateFolder()">Create folder</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="toast hidden" id="toast"></div>
+
+            <script>
+              let files = [
+                { path: ".github/workflows/deploy.yaml", type: "text", content: "name: Build and Deploy GitHub Clone Web\non:\n  push:\n    branches: [ main ]\n# ไฟล์ YAML หลักสำหรับรันเว็บไซต์นี้", commit: "Add YAML workflow", time: "just now" },
+                { path: "README.md", type: "text", content: "# My GitHub Repository\nรองรับ:\n- Create new file & Create new folder\n- Upload files & Upload folder\n- อัปโหลดรูปภาพ .png / .jpg\n- ระบบ AI ผู้ช่วยในหน้าเว็บ", commit: "Initial commit", time: "1 hour ago" }
+              ];
+              let currentPath = "";
+              let activeFile = null;
+              let commits = 4;
+
+              document.addEventListener("DOMContentLoaded", () => {
+                renderDir();
+                document.addEventListener("click", (e) => {
+                  if (!e.target.closest(".dropdown")) {
+                    document.querySelectorAll(".dropdown-menu").forEach(m => m.classList.remove("show"));
+                  }
+                });
+              });
+
+              function toggleMenu(id) {
+                document.getElementById(id).classList.toggle("show");
+              }
+
+              function switchTab(tab) {
+                ["code", "actions", "settings"].forEach(t => {
+                  document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+                  document.getElementById("tab-btn-" + t).classList.toggle("active", t === tab);
+                });
+              }
+
+              function renderDir() {
+                activeFile = null;
+                document.getElementById("viewer-box").classList.add("hidden");
+                document.getElementById("dir-box").classList.remove("hidden");
+                const list = document.getElementById("file-list");
+                list.innerHTML = "";
+                renderBreadcrumbs();
+
+                if (currentPath) {
+                  const up = document.createElement("div");
+                  up.className = "file-row";
+                  up.innerHTML = `<span>📁</span><a onclick="goUp()">..</a><span></span><span></span>`;
+                  list.appendChild(up);
+                }
+
+                const folders = new Map();
+                const items = [];
+
+                files.forEach(f => {
+                  if (!currentPath || f.path.startsWith(currentPath + "/")) {
+                    const rel = currentPath ? f.path.slice(currentPath.length + 1) : f.path;
+                    const parts = rel.split("/");
+                    if (parts.length > 1) {
+                      if (!folders.has(parts[0])) folders.set(parts[0], { commit: f.commit, time: f.time });
+                    } else if (parts[0] !== ".gitkeep") {
+                      items.push({ ...f, name: parts[0] });
+                    }
+                  }
+                });
+
+                folders.forEach((meta, name) => {
+                  const row = document.createElement("div");
+                  row.className = "file-row";
+                  row.innerHTML = `<span>📁</span><a onclick="openFolder('${name}')">${name}</a><span class="commit-msg">${meta.commit}</span><span class="file-time">${meta.time}</span>`;
+                  list.appendChild(row);
+                });
+
+                items.forEach(item => {
+                  const icon = item.type === "image" ? "🖼️" : "📄";
+                  const row = document.createElement("div");
+                  row.className = "file-row";
+                  row.innerHTML = `<span>${icon}</span><a onclick="openFile('${item.path}')">${item.name}</a><span class="commit-msg">${item.commit}</span><span class="file-time">${item.time}</span>`;
+                  list.appendChild(row);
+                });
+              }
+
+              function renderBreadcrumbs() {
+                const bc = document.getElementById("breadcrumbs");
+                if (!currentPath) { bc.innerHTML = ""; return; }
+                const parts = currentPath.split("/");
+                let html = `<a onclick="resetToRoot()">my-github-repo</a> / `;
+                let acc = "";
+                parts.forEach((p, i) => {
+                  acc = acc ? acc + "/" + p : p;
+                  html += i === parts.length - 1 ? `<strong>${p}</strong>` : `<a onclick="navTo('${acc}')">${p}</a> / `;
+                });
+                bc.innerHTML = html;
+              }
+
+              function openFolder(name) { currentPath = currentPath ? currentPath + "/" + name : name; renderDir(); }
+              function goUp() { const p = currentPath.split("/"); p.pop(); currentPath = p.join("/"); renderDir(); }
+              function navTo(p) { currentPath = p; renderDir(); }
+              function resetToRoot() { currentPath = ""; switchTab("code"); renderDir(); }
+
+              function openFile(path) {
+                const f = files.find(x => x.path === path);
+                if (!f) return;
+                activeFile = f;
+                document.getElementById("dir-box").classList.add("hidden");
+                document.getElementById("viewer-box").classList.remove("hidden");
+                document.getElementById("viewer-name").textContent = f.path;
+                const body = document.getElementById("viewer-content");
+
+                if (f.type === "image") {
+                  body.innerHTML = `<div class="img-preview"><img src="${f.content}" alt="${f.path}" /></div>`;
+                } else {
+                  const lines = f.content.split("\n");
+                  body.innerHTML = `<table class="code-table"><tbody>` + lines.map((l, i) =>
+                    `<tr><td class="line-num">${i + 1}</td><td class="line-code">${l.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td></tr>`
+                  ).join("") + `</tbody></table>`;
+                }
+              }
+
+              function handleUpload(fileList, isFolder) {
+                if (!fileList || !fileList.length) return;
+                let done = 0;
+                Array.from(fileList).forEach(file => {
+                  const isImg = file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name);
+                  const reader = new FileReader();
+                  let target = isFolder && file.webkitRelativePath ? file.webkitRelativePath : file.name;
+                  if (currentPath) target = currentPath + "/" + target;
+
+                  reader.onload = (e) => {
+                    const entry = { path: target, type: isImg ? "image" : "text", content: e.target.result, commit: isFolder ? "Upload folder" : "Upload " + file.name, time: "just now" };
+                    const idx = files.findIndex(x => x.path === target);
+                    if (idx > -1) files[idx] = entry; else files.push(entry);
+                    done++;
+                    if (done === fileList.length) {
+                      addCommit(isFolder ? `Upload folder (${done} files)` : `Upload ${done} file(s)`);
+                      renderDir();
+                      showToast(`อัปโหลดสำเร็จ ${done} ไฟล์!`);
+                    }
+                  };
+                  if (isImg) reader.readAsDataURL(file); else reader.readAsText(file);
+                });
+              }
+
+              function openCreateFileModal() {
+                document.getElementById("new-file-path").value = currentPath ? currentPath + "/" : "";
+                document.getElementById("new-file-body").value = "";
+                document.getElementById("modal-file").classList.remove("hidden");
+              }
+
+              function openCreateFolderModal() {
+                document.getElementById("new-folder-name").value = "";
+                document.getElementById("modal-folder").classList.remove("hidden");
+              }
+
+              function closeModals() {
+                document.getElementById("modal-file").classList.add("hidden");
+                document.getElementById("modal-folder").classList.add("hidden");
+              }
+
+              function confirmCreateFile() {
+                const p = document.getElementById("new-file-path").value.trim().replace(/^\/+/, "");
+                const c = document.getElementById("new-file-body").value;
+                if (!p) return alert("กรุณาใส่ชื่อไฟล์");
+                const entry = { path: p, type: "text", content: c, commit: "Create " + p, time: "just now" };
+                const idx = files.findIndex(x => x.path === p);
+                if (idx > -1) files[idx] = entry; else files.push(entry);
+                addCommit("Create " + p);
+                closeModals();
+                renderDir();
+                showToast("สร้างไฟล์ " + p + " เรียบร้อย!");
+              }
+
+              function confirmCreateFolder() {
+                const folder = document.getElementById("new-folder-name").value.trim().replace(/^\/+|\/+$/g, "");
+                if (!folder) return alert("กรุณาใส่ชื่อโฟลเดอร์");
+                const fullFolder = currentPath ? currentPath + "/" + folder : folder;
+                files.push({ path: fullFolder + "/.gitkeep", type: "text", content: "", commit: "Create folder " + folder, time: "just now" });
+                addCommit("Create folder " + folder);
+                closeModals();
+                renderDir();
+                showToast("สร้างโฟลเดอร์ " + folder + " เรียบร้อย!");
+              }
+
+              function deleteActiveFile() {
+                if (!activeFile) return;
+                files = files.filter(x => x.path !== activeFile.path);
+                addCommit("Delete " + activeFile.path);
+                renderDir();
+                showToast("ลบไฟล์แล้ว");
+              }
+
+              function downloadActiveFile() {
+                if (!activeFile) return;
+                const a = document.createElement("a");
+                a.href = activeFile.type === "image" ? activeFile.content : URL.createObjectURL(new Blob([activeFile.content], { type: "text/plain" }));
+                a.download = activeFile.path.split("/").pop();
+                a.click();
+              }
+
+              function triggerActionRun() {
+                const list = document.getElementById("actions-list");
+                const id = list.children.length + 1;
+                const row = document.createElement("div");
+                row.className = "file-row";
+                row.style.gridTemplateColumns = "28px 1fr 120px";
+                row.innerHTML = `<span id="act-${id}">🟡</span><div><strong>Build and Deploy GitHub Clone Web</strong><div style="font-size:12px; color:#848d97;">deploy.yaml #${id} • manual run</div></div><span class="gh-badge" style="text-align:center;">main</span>`;
+                list.prepend(row);
+                showToast("กำลังรัน YAML Workflow...");
+                setTimeout(() => { document.getElementById("act-" + id).textContent = "✅"; showToast("Workflow สำเร็จ!"); }, 2000);
+              }
+
+              function askAI() {
+                const inp = document.getElementById("ai-prompt");
+                const log = document.getElementById("ai-log");
+                const q = inp.value.trim();
+                if (!q) return;
+                log.innerHTML += `<div style="margin-top:6px;"><strong>คุณ:</strong> ${q}</div>`;
+                inp.value = "";
+
+                let reply = "";
+                const createMatch = q.match(/สร้างไฟล์\s+([^\s]+)/);
+                const folderMatch = q.match(/สร้างโฟลเดอร์\s+([^\s]+)/);
+
+                if (createMatch) {
+                  const fname = createMatch[1];
+                  const target = currentPath ? currentPath + "/" + fname : fname;
+                  files.push({ path: target, type: "text", content: `// สร้างอัตโนมัติโดย GitHub AI\nconsole.log("Hello from ${fname}");`, commit: "AI created " + fname, time: "just now" });
+                  addCommit("AI created " + fname);
+                  renderDir();
+                  reply = `สร้างไฟล์ <code>${target}</code> ให้ใน Repository เรียบร้อยแล้วครับ!`;
+                } else if (folderMatch) {
+                  const dname = folderMatch[1];
+                  const target = currentPath ? currentPath + "/" + dname : dname;
+                  files.push({ path: target + "/.gitkeep", type: "text", content: "", commit: "AI created folder " + dname, time: "just now" });
+                  addCommit("AI created folder " + dname);
+                  renderDir();
+                  reply = `สร้างโฟลเดอร์ <code>${target}</code> ให้เรียบร้อยแล้วครับ!`;
+                } else {
+                  reply = `ขณะนี้ใน Repo มีทั้งหมด <strong>${files.length} ไฟล์</strong> (รวมรูปภาพและโค้ด) คุณสามารถพิมพ์ <em>"สร้างไฟล์ test.js"</em> หรือ <em>"สร้างโฟลเดอร์ images"</em> เพื่อให้ผมสร้างให้ทันทีครับ`;
+                }
+
+                log.innerHTML += `<div style="margin-top:4px; color:#58a6ff;"><strong>AI:</strong> ${reply}</div>`;
+                log.scrollTop = log.scrollHeight;
+              }
+
+              function exportAllAsHtml() {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([document.documentElement.outerHTML], { type: "text/html" }));
+                a.download = "github-clone-full.html";
+                a.click();
+              }
+
+              function toggleStar() {
+                const el = document.getElementById("star-count");
+                const val = parseInt(el.textContent) + 1;
+                el.textContent = val;
+                document.getElementById("side-stars").textContent = val;
+              }
+
+              function addCommit(msg) {
+                commits++;
+                document.getElementById("last-commit").textContent = msg;
+                document.getElementById("commit-count").textContent = commits + " commits";
+              }
+
+              function showToast(msg) {
+                const t = document.getElementById("toast");
+                t.textContent = msg;
+                t.classList.remove("hidden");
+                setTimeout(() => t.classList.add("hidden"), 2500);
+              }
+            </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './public'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
